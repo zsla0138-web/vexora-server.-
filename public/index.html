@@ -1,4 +1,4 @@
-  <!doctype html>
+    <!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -29,8 +29,8 @@ section{display:none}section.on{display:block;animation:in .25s ease}
 @keyframes in{from{opacity:0;transform:translateY(8px)}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;box-shadow:0 16px 40px #0006;margin-bottom:14px}
 label,.label{display:block;font-weight:650;margin-bottom:10px}
-.row{display:flex;gap:8px;margin-bottom:18px}
-.row button{flex:1;min-height:48px;border-radius:14px;font-weight:600}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
+.row button{min-height:48px;border-radius:14px;font-weight:600}
 .row button[aria-pressed=true]{border-color:#a678ff;background:linear-gradient(135deg,#3b1d7a,#17306e);box-shadow:0 0 18px #7b4dff55}
 textarea{width:100%;min-height:136px;resize:vertical;background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px;font-size:16px}
 textarea:focus{border-color:#a678ff}
@@ -46,6 +46,12 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:
 nav button{flex:1;max-width:190px;min-height:56px;border:0;background:none;border-radius:16px;font-size:12px;color:var(--muted)}
 nav svg{display:block;margin:0 auto 3px;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav button[aria-current=page]{background:#8b5cff30;color:#fff}
+.model{padding:14px;margin-bottom:18px;border-radius:14px;border:1px solid #a678ff;background:linear-gradient(135deg,#3b1d7a,#17306e);box-shadow:0 0 18px #7b4dff55;font-weight:700;text-align:center}
+.bar{height:6px;margin-top:12px;border-radius:6px;background:var(--field);overflow:hidden}.bar i{display:block;width:40%;height:100%;background:var(--grad);animation:run 1.4s ease-in-out infinite}
+@keyframes run{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+#job.paused .bar{display:none}#result .item{margin:14px 0 0}
+.item video{max-height:60vh;background:#000}.acts{display:flex;gap:8px;margin-top:10px}
+.acts>*{flex:1;min-height:46px;display:grid;place-items:center;border:1px solid var(--line);border-radius:14px;background:var(--field);text-decoration:none;color:var(--text)!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -62,19 +68,19 @@ nav button[aria-current=page]{background:#8b5cff30;color:#fff}
 <h1>Создавай идеи. Оживляй видео</h1>
 <div class="card">
 <div class="label">Модель</div>
-<div class="row" data-key="model" role="group" aria-label="Модель">
-<button type="button" data-v="Seedance 2.5">Seedance 2.5</button><button type="button" data-v="Seedance 2.0">Seedance 2.0</button>
-</div>
+<div class="model">Agnes Video 2.5 Flash</div>
 <label for="prompt">Описание видео</label>
 <textarea id="prompt" maxlength="1200" placeholder="Например: скоростной поезд мчится через заснеженные горы на закате, камера летит рядом"></textarea>
 <div class="small" id="count"></div>
 <div class="label">Длительность</div>
 <div class="row" data-key="duration" role="group" aria-label="Длительность">
-<button type="button" data-v="5">5 сек</button><button type="button" data-v="10">10 сек</button><button type="button" data-v="15">15 сек</button><button type="button" data-v="30">30 сек</button>
+<button type="button" data-v="4">4 сек</button><button type="button" data-v="5">5 сек</button><button type="button" data-v="6">6 сек</button><button type="button" data-v="8">8 сек</button><button type="button" data-v="10">10 сек</button><button type="button" data-v="12">12 сек</button>
 </div>
 <div class="small" id="summary"></div>
 <button type="button" class="main" id="go">Создать видео</button>
 <div id="msg" role="status"></div>
+<div id="job" hidden><div class="bar"><i></i></div><button type="button" class="wide" id="retry" hidden>Проверить снова</button><button type="button" class="wide" id="drop">Отменить ожидание</button></div>
+<div id="result"></div>
 </div>
 </section>
 <section id="videos">
@@ -90,7 +96,7 @@ nav button[aria-current=page]{background:#8b5cff30;color:#fff}
 </div>
 <div class="card">
 <div class="label">Данные на устройстве</div>
-<div class="small">Здесь хранятся черновик, выбранные параметры и ссылки на готовые видео.</div>
+<div class="small">Здесь хранятся черновик, длительность, текущая задача и ссылки на готовые видео.</div>
 <button type="button" class="wide" id="clear">Очистить данные</button>
 </div>
 <p class="small">VEXORA AI, версия 2.0</p>
@@ -108,13 +114,15 @@ const API = location.protocol.startsWith('http') ? '' : 'https://vexora-server-5
 const $ = id => document.getElementById(id);
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('vx_' + k)) ?? d } catch { return d } };
 const save = (k, v) => { try { localStorage.setItem('vx_' + k, JSON.stringify(v)) } catch {} };
-const state = { model: load('model', 'Seedance 2.5'), duration: load('duration', '5') };
+const MODEL = 'Agnes Video 2.5 Flash';
+const state = { duration: load('duration', '5') };
+if (!['4', '5', '6', '8', '10', '12'].includes(state.duration)) state.duration = '5';
 let videos = load('videos', []);
 
 function render() {
   document.querySelectorAll('[data-key]').forEach(g => g.querySelectorAll('button').forEach(b =>
     b.setAttribute('aria-pressed', b.dataset.v === state[g.dataset.key])));
-  $('summary').textContent = `${state.model}, ${state.duration} секунд`;
+  $('summary').textContent = `${MODEL}, ${state.duration} сек`;
   $('count').textContent = `${$('prompt').value.length} / 1200`;
 }
 document.querySelectorAll('[data-key] button').forEach(b => b.onclick = () => {
@@ -154,8 +162,6 @@ setInterval(() => { if (!document.hidden) checkStatus(true) }, 30000);
 addEventListener('online', () => checkStatus(true));
 addEventListener('offline', () => checkStatus(true));
 
-// Показываем видео только по настоящей ссылке из ответа сервера
-const videoUrl = d => [d.videoUrl, d.video_url, d.url].find(u => typeof u === 'string' && /^https?:\/\//.test(u));
 function renderVideos() {
   $('list').replaceChildren();
   if (!videos.length) {
@@ -163,40 +169,111 @@ function renderVideos() {
     return;
   }
   videos.forEach(v => {
-    const card = document.createElement('div'), player = document.createElement('video'), text = document.createElement('p'), link = document.createElement('a');
-    card.className = 'card item';
-    player.src = v.url; player.controls = true; player.playsInline = true; player.preload = 'metadata';
-    text.textContent = `${v.prompt} (${v.model}, ${v.duration} сек)`;
-    link.href = v.url; link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Открыть видео';
-    card.append(player, text, link); $('list').append(card);
+    $('list').append(videoCard(v));
   });
 }
 
-$('go').onclick = async () => {
-  const say = t => $('msg').textContent = t;
-  const body = { prompt: $('prompt').value.trim(), model: state.model, duration: Number(state.duration) };
-  if (!body.prompt) { say('Сначала опишите видео.'); $('prompt').focus(); return }
-  $('go').disabled = true; $('go').textContent = 'Отправляем…'; say('');
+// Только настоящая ссылка из ответа сервера
+function realUrl(u) {
+  if (typeof u !== 'string' || !/^(https?:\/\/|\/)/.test(u)) return '';
+  try { return new URL(u, API || location.origin).href } catch { return '' }
+}
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n };
+function videoCard(v) {
+  const player = el('video', { src: v.url, controls: true, preload: 'metadata' });
+  player.playsInline = true;
+  const note = el('p', { className: 'small' });
+  player.onerror = () => note.textContent = 'Плеер не смог загрузить видео. Попробуйте открыть его в браузере. Возможно, срок ссылки истёк.';
+  const save_ = el('button', { type: 'button', textContent: 'Скачать' });
+  save_.onclick = () => download(v.url, save_, note);
+  const open = el('a', { href: v.url, target: '_blank', rel: 'noopener', textContent: 'Открыть' });
+  return el('div', { className: 'card item' }, player, el('p', { textContent: `${v.prompt} (${v.model}, ${v.duration} сек)` }), el('div', { className: 'acts' }, save_, open), note);
+}
+async function download(url, button, note) {
+  // Android WebView не сохраняет blob: отдаём ссылку внешнему браузеру
+  if (/; wv\)/.test(navigator.userAgent)) { note.textContent = 'Открываем в браузере. Сохраните видео через его меню.'; location.href = url; return }
+  button.disabled = true; note.textContent = 'Скачиваем…';
   try {
-    const r = await request('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const url = r.ok && videoUrl(r.data);
-    const server = [r.data.message, r.data.error].find(x => typeof x === 'string') || '';
-    if (url) {
-      videos.unshift({ ...body, url }); save('videos', videos); renderVideos();
-      say('Видео готово. Оно в разделе «Мои видео».');
-    } else {
-      say(`Генератор пока недоступен, видео не получено${r.ok ? '' : ' (код ' + r.code + ')'}. ${server}`);
+    const r = await fetch(url);
+    if (!r.ok) throw 0;
+    const link = el('a', { href: URL.createObjectURL(await r.blob()), download: 'vexora-video.mp4' });
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    note.textContent = 'Файл передан в загрузки.';
+  } catch { note.textContent = 'Скачать напрямую не получилось. Нажмите «Открыть» и сохраните видео из браузера.' }
+  button.disabled = false;
+}
+
+let job = load('job', null), timer, errors = 0, started = 0, noUrl = 0, generation = 0;
+const say = t => $('msg').textContent = t;
+function idle(text) {
+  clearTimeout(timer); generation++; job = null; save('job', null);
+  $('job').hidden = true; $('go').disabled = false; $('go').textContent = 'Создать видео'; say(text);
+}
+function pause(text) {
+  clearTimeout(timer); say(text); $('job').classList.add('paused'); $('retry').hidden = false;
+}
+function watch() {
+  clearTimeout(timer); generation++; errors = noUrl = 0; started = Date.now();
+  $('job').hidden = false; $('job').classList.remove('paused'); $('retry').hidden = true;
+  $('go').disabled = true; $('go').textContent = 'Видео создаётся…';
+  say('Задача принята. Ждём видео, это может занять несколько минут.');
+  poll(generation);
+}
+async function poll(run) {
+  let r;
+  try { r = await request('/api/video/' + encodeURIComponent(job.id), { cache: 'no-store' }, 30000) } catch {}
+  if (run !== generation) return; // задачу отменили или запустили проверку заново
+  const d = r?.data || {}, status = String(d.status || '').toLowerCase();
+  if (['failed', 'error', 'cancelled', 'canceled'].includes(status)) {
+    const why = typeof d.error === 'string' ? d.error : d.error?.message || d.message || '';
+    return idle('Не удалось создать видео. Измените описание или попробуйте позже.' + (why ? ' Ответ сервера: ' + why : ''));
+  }
+  const url = r?.ok && realUrl(d.videoUrl);
+  if (url) {
+    const video = { id: job.id, prompt: job.prompt, duration: job.duration, model: MODEL, url };
+    videos = [video, ...videos.filter(v => v.id !== video.id)]; save('videos', videos); renderVideos();
+    idle('Видео готово и сохранено в «Мои видео».');
+    $('result').replaceChildren(videoCard(video));
+    return;
+  }
+  if (r?.ok && status) {
+    errors = 0;
+    if (['completed', 'succeeded'].includes(status) && ++noUrl >= 5) return pause('Сервер сообщает о завершении, но не прислал ссылку на видео.');
+    const p = Number(d.progress);
+    say('Видео создаётся' + (p > 0 ? `: ${Math.min(p, 100)}%` : '…'));
+  } else if (++errors >= 8) {
+    return pause(r ? `Не удаётся получить статус (код ${r.code}). Задача сохранена, проверьте позже.` : 'Нет связи с сервером. Задача сохранена, проверьте позже.');
+  } else say('Временная проблема со связью, повторяем проверку…');
+  if (Date.now() - started > 20 * 60000) return pause('Генерация идёт дольше 20 минут. Задача сохранена, проверьте позже.');
+  timer = setTimeout(() => poll(run), 5000);
+}
+$('go').onclick = async () => {
+  if (job) return;
+  const prompt = $('prompt').value.trim(), duration = Number(state.duration);
+  if (!prompt) { say('Сначала опишите видео.'); $('prompt').focus(); return }
+  $('go').disabled = true; $('go').textContent = 'Отправляем…'; say(''); $('result').replaceChildren();
+  try {
+    const r = await request('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, duration }) }, 120000);
+    const d = r.data;
+    if (r.ok && d.videoId && !['failed', 'error'].includes(d.status)) {
+      job = { id: String(d.videoId), prompt, duration }; save('job', job); watch(); return;
     }
-  } catch { say('Ответ от сервера не получен. Проверьте связь и попробуйте позже.') }
-  $('go').disabled = false; $('go').textContent = 'Создать видео';
+    const why = typeof d.error === 'string' ? d.error : d.error?.message || d.message || '';
+    const reason = r.code === 429 ? 'Слишком много запросов или исчерпан лимит.' : r.code === 400 ? 'Сервер не принял параметры.' : r.code === 401 || r.code === 403 ? 'Проблема с ключом доступа на сервере.' : r.ok ? 'Сервер не вернул номер задачи.' : 'Сервер не смог запустить генерацию.';
+    idle(`${reason} (код ${r.code}) ${why}`);
+  } catch { idle('Ответ не получен. Задача могла запуститься на сервере, поэтому не отправляйте запрос повторно сразу.') }
 };
+$('retry').onclick = () => watch();
+$('drop').onclick = () => idle('Ожидание отменено. Сервер может всё ещё создавать это видео.');
 $('check').onclick = () => checkStatus();
 $('clear').onclick = () => {
   if ($('clear').dataset.sure !== '1') { $('clear').dataset.sure = '1'; $('clear').textContent = 'Нажмите ещё раз для удаления'; return }
-  try { ['model', 'duration', 'prompt', 'videos'].forEach(k => localStorage.removeItem('vx_' + k)) } catch {}
-  location.reload();
+  try { ['model', 'duration', 'prompt', 'videos', 'job'].forEach(k => localStorage.removeItem('vx_' + k)) } catch {}
+  clearTimeout(timer); generation++; location.reload();
 };
 render(); renderVideos(); checkStatus();
+if (job?.id) watch();
 </script>
 </body>
 </html>
